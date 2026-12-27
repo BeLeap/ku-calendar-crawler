@@ -4,6 +4,11 @@ on:
     branches:
       - master
   workflow_dispatch:
+    inputs:
+      targets:
+        description: "Space-separated YEAR TERM pairs (blank uses scheduled targets)"
+        type: string
+        required: false
   schedule:
     - cron: "0 13 * * *"
 
@@ -17,11 +22,14 @@ jobs:
       - uses: actions/checkout@v5
       - uses: DeterminateSystems/nix-installer-action@main
       - uses: DeterminateSystems/magic-nix-cache-action@main
-      - run: |
+      - env:
+          TARGETS: ${{ inputs.targets || '2025 1 2025 2 2026 1 2026 2' }}
+        run: |
           set -xeou pipefail
 
           cd _site
-          nix run
+          read -r -a targets <<< "$TARGETS"
+          nix run .. -- "${targets[@]}"
       - uses: actions/upload-pages-artifact@v4
   deploy:
     needs: generate

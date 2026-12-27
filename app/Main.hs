@@ -1,7 +1,7 @@
 {-# LANGUAGE OverloadedStrings #-}
 module Main where
 
-import Network.HTTP.Simple (parseRequest, setRequestMethod, setRequestQueryString, setRequestHeaders, httpSink)
+import Network.HTTP.Simple (parseRequest, setRequestQueryString, setRequestHeaders, httpSink)
 import Network.HTTP.Client (Request)
 import Text.HTML.DOM (sinkDoc)
 import Text.XML.Cursor
@@ -21,6 +21,10 @@ import qualified Data.Set as S
 import qualified Data.ByteString.Lazy as BL
 import qualified Text.XML
 import Data.Text.Encoding (encodeUtf8)
+import System.Environment (getArgs)
+import System.Exit (die, exitSuccess)
+import Control.Monad (when)
+import Targets (parseTargets, resolveTargets, usage)
 
 data DataRange
   = Single Int | Range Int Int
@@ -28,17 +32,20 @@ instance Show DataRange where
   show (Single d) = "Single-" ++ show d
   show (Range s e) = "Double-" ++ show s ++ "-" ++ show e
 
+scheduleRequest :: IO Request
+scheduleRequest =
+  setRequestHeaders [("User-Agent", "curl/8.14.1")]
+    <$> parseRequest "https://registrar.korea.ac.kr/eduinfo/affairs/schedule.do"
+
 buildRequest :: String -> String -> String -> IO Request
 buildRequest year term category = do
-  request' <- parseRequest "https://registrar.korea.ac.kr/eduinfo/affairs/schedule.do"
+  request' <- scheduleRequest
   pure
-    $ setRequestMethod "GET"
     $ setRequestQueryString
       [ ("cYear", Just $ encodeUtf8 $ T.pack year)
       , ("hakGi", Just $ encodeUtf8 $ T.pack term)
       , ("srCategoryId1", Just $ encodeUtf8 $ T.pack category)
       ]
-    $ setRequestHeaders [("User-Agent", "curl/8.14.1")]
     $ request'
 
 crawl :: (String, String, String) -> IO Text.XML.Document
@@ -161,10 +168,16 @@ generateIcalEvents now year term = map (
 
 main :: IO ()
 main = do
-  let targets = [("2025", "1", "1613"), ("2025", "2", "1613"), ("2026", "1", "1668"), ("2026", "2", "1668")]
+  args <- getArgs
+  when (args == ["--help"] || args == ["-h"]) $ putStrLn usage >> exitSuccess
+  requested <- either (\err -> die (err ++ "\n" ++ usage)) pure (parseTargets args)
+  schedule <- scheduleRequest >>= (\request -> httpSink request $ const sinkDoc)
+  targets <- either die pure (resolveTargets schedule requested)
   documents <- mapM crawl targets
   let calInfos = map parseDocument documents
   let infos = zip (map (\(y, h, _) -> (y, h)) targets) calInfos
+  mapM_ (\((year, term), info) ->
+    when (null info) $ die ("No events found for " ++ year ++ "-" ++ term)) infos
   now <- getCurrentTime
   let events = concatMap (\((year, term), info) -> generateIcalEvents now (read year) term info) infos
 
