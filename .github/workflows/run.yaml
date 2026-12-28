@@ -23,7 +23,7 @@ jobs:
       - uses: DeterminateSystems/nix-installer-action@main
       - uses: DeterminateSystems/magic-nix-cache-action@main
       - env:
-          TARGETS: ${{ inputs.targets || '2025 1 2025 2 2026 1 2026 2' }}
+          TARGETS: ${{ inputs.targets || '2025 1 2025 2 2026 1 2026 2 --if-available 2027 1' }}
         run: |
           set -xeou pipefail
 
