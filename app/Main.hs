@@ -9,11 +9,10 @@ import qualified Data.ByteString.Lazy as BL
 import qualified Text.XML
 import Data.Text.Encoding (encodeUtf8)
 import Data.Time.Clock (getCurrentTime)
-import System.Environment (getArgs)
+import System.Environment (getArgs, getProgName)
 import System.Exit (die, exitSuccess)
-import System.IO (hPutStrLn, stderr)
 import Control.Monad (when)
-import Targets (parseTargets, resolveRequestedTargets, usage)
+import Targets (parseTargets, resolveTargets, usage)
 import Calendar (parseDocument, renderCalendar)
 
 scheduleRequest :: IO Request
@@ -40,11 +39,12 @@ crawl (year, term, category) = do
 main :: IO ()
 main = do
   args <- getArgs
-  when (args == ["--help"] || args == ["-h"]) $ putStrLn usage >> exitSuccess
-  requested <- either (\err -> die (err ++ "\n" ++ usage)) pure (parseTargets args)
+  program <- getProgName
+  let help = usage program
+  when (args == ["--help"] || args == ["-h"]) $ putStrLn help >> exitSuccess
+  requested <- either (\err -> die (err ++ "\n" ++ help)) pure (parseTargets args)
   schedule <- scheduleRequest >>= (\request -> httpSink request $ const sinkDoc)
-  (targets, unavailable) <- either die pure (resolveRequestedTargets schedule requested)
-  mapM_ (\(year, term) -> hPutStrLn stderr ("Optional schedule not yet available: " ++ year ++ "-" ++ term)) unavailable
+  targets <- either die pure (resolveTargets schedule requested)
   infos <- mapM (\target@(year, term, _) -> do
     document <- crawl target
     events <- either die pure (parseDocument (read year) term document)

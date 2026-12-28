@@ -11,10 +11,7 @@ cabal run example -- 2026 1 2026 2
 Pass one or more `YEAR TERM` pairs; terms are `1` or `2`. The
 crawler resolves each semester's category ID from the registrar's semester
 selector. Invalid or unavailable semesters cause the command to fail rather
-than write a partial calendar. Use `--if-available YEAR TERM` to explicitly
-allow an upcoming semester to be skipped until it appears in the selector;
-the crawler prints a warning when skipped. A missing required semester or
-an empty result still fails.
+than write a partial calendar. An empty result also fails.
 
 Dates include the registrar's final day, explicit month prefixes are
 respected, and different events sharing a title are kept by UID.
