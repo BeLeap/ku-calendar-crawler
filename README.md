@@ -19,7 +19,7 @@ an empty result still fails.
 Dates include the registrar's final day, explicit month prefixes are
 respected, and different events sharing a title are kept by UID.
 
-The scheduled GitHub Actions run uses the default list (2025 and 2026, plus 2027-1 when available) in
+The scheduled GitHub Actions run uses the default list (2025 and 2026) in
 `.github/workflows/run.yaml`. A manual run accepts a space-separated
 `targets` input in the same format. The selected semesters replace the
 published calendar, so include all semesters you want to retain.
